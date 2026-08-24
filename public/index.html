@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Disscova GitHub Push</title>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:#17131f;background:#f8f7fb}
+*{box-sizing:border-box}body{margin:0}.wrap{max-width:920px;margin:auto;padding:40px 18px 70px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}.brand{font-size:1.2rem;font-weight:800}.brand span{color:#6d28d9}
+.card{background:#fff;border:1px solid #e6e0ee;border-radius:18px;padding:24px;box-shadow:0 8px 28px #2810440a;margin-bottom:16px}
+h1{font-size:clamp(1.8rem,4vw,2.6rem);margin:0 0 10px}.muted{color:#6b6376}.row{display:flex;gap:10px;flex-wrap:wrap}.btn{border:0;border-radius:10px;padding:11px 16px;font-weight:750;cursor:pointer;background:#6d28d9;color:#fff}.btn.alt{background:#f1edf7;color:#2d2635}.btn:disabled{opacity:.5;cursor:not-allowed}
+input,select{width:100%;padding:11px;border:1px solid #dcd4e7;border-radius:10px;background:#fff;font:inherit}.field{margin:12px 0}.field label{display:block;font-size:.85rem;font-weight:700;margin-bottom:6px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hidden{display:none}.status{margin-top:12px;padding:11px;border-radius:10px;background:#f5f2f8;white-space:pre-wrap}.files{max-height:300px;overflow:auto;border:1px solid #eee7f4;border-radius:10px}.file{padding:8px 11px;border-bottom:1px solid #f0ebf5;font-size:.88rem}.file:last-child{border:0}.good{color:#177245;font-weight:700}.bad{color:#a52a2a;font-weight:700}@media(max-width:650px){.grid{grid-template-columns:1fr}.wrap{padding-top:24px}header{align-items:flex-start;gap:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div class="brand">Disscova <span>GitHub Push</span></div><button id="connect" class="btn">Connect GitHub</button></header>
+<section class="card">
+<h1>Push your project to GitHub.</h1>
+<p class="muted">Upload a project ZIP, review its files, choose a repository, then publish the project to GitHub. The browser handles ZIP extraction; the Worker handles GitHub authorization and commits.</p>
+<div id="account" class="status">Checking GitHub connection…</div>
+</section>
+<section class="card">
+<div class="field"><label>Project ZIP</label><input id="zip" type="file" accept=".zip,application/zip"></div>
+<div id="summary" class="status hidden"></div>
+<div id="filelist" class="files hidden"></div>
+</section>
+<section class="card">
+<div class="grid">
+<div class="field"><label>Repository</label><select id="repo"><option value="">Connect GitHub first</option></select></div>
+<div class="field"><label>Branch</label><input id="branch" value="main"></div>
+</div>
+<div class="field"><label>Commit message</label><input id="message" value="chore: update project files"></div>
+<div class="row"><button id="push" class="btn" disabled>Push to GitHub</button><a class="btn alt" href="/auth/logout">Disconnect</a></div>
+<div id="result" class="status hidden"></div>
+</section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);let projectFiles=[];
+async function status(){const r=await fetch('/auth/status');const d=await r.json();if(d.connected){$('#connect').textContent='GitHub connected';$('#connect').disabled=true;$('#account').innerHTML='<span class="good">Connected as '+esc(d.user.login)+'</span>';loadRepos()}else{$('#account').textContent='GitHub is not connected yet.'}}
+async function loadRepos(){const r=await fetch('/api/repos');if(!r.ok)return;const repos=await r.json();$('#repo').innerHTML=repos.map(x=>'<option value="'+esc(x.full_name)+'">'+esc(x.full_name)+(x.private?' (private)':'')+'</option>').join('')}
+$('#connect').onclick=()=>location.href='/auth/github';
+$('#zip').onchange=async e=>{const f=e.target.files[0];if(!f)return;const zip=await JSZip.loadAsync(f);projectFiles=[];for(const [name,obj] of Object.entries(zip.files)){if(obj.dir)continue;const clean=name.replace(/^\.\//,'');if(!clean||clean.startsWith('.git/'))continue;const bytes=await obj.async('uint8array');projectFiles.push({path:clean,contentBase64:bytesToB64(bytes)})}projectFiles.sort((a,b)=>a.path.localeCompare(b.path));$('#summary').classList.remove('hidden');$('#summary').textContent=projectFiles.length+' files ready';$('#filelist').classList.remove('hidden');$('#filelist').innerHTML=projectFiles.map(f=>'<div class="file">'+esc(f.path)+'</div>').join('');$('#push').disabled=!projectFiles.length}
+$('#push').onclick=async()=>{const full=$('#repo').value;const [owner,repo]=full.split('/');if(!owner||!repo)return;$('#push').disabled=true;$('#result').classList.remove('hidden');$('#result').textContent='Pushing files…';const r=await fetch('/api/push',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({owner,repo,branch:$('#branch').value.trim()||'main',message:$('#message').value.trim()||'chore: update project files',files:projectFiles})});const d=await r.json();if(r.ok){$('#result').innerHTML='<span class="good">Push complete.</span> '+d.pushed.length+' files updated.'}else{$('#result').innerHTML='<span class="bad">Push failed.</span>\n'+esc(d.error||'Unknown error')+'\n'+esc(d.detail||'')}$('#push').disabled=false}
+function bytesToB64(bytes){let s='';const chunk=0x8000;for(let i=0;i<bytes.length;i+=chunk)s+=String.fromCharCode(...bytes.subarray(i,i+chunk));return btoa(s)}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+status();
+</script>
+</body>
+</html>

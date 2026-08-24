@@ -7,16 +7,40 @@
 <style>
 :root{font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;color:#17131f;background:#f8f7fb}
 *{box-sizing:border-box}body{margin:0}.wrap{max-width:920px;margin:auto;padding:40px 18px 70px}
-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px}.brand{font-size:1.2rem;font-weight:800}.brand span{color:#6d28d9}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;position:relative}.brand{font-size:1.2rem;font-weight:800}.brand span{color:#6d28d9}
+.mobile-menu-btn{display:none;border:0;background:#f1edf7;color:#2d2635;border-radius:10px;width:42px;height:42px;font-size:22px;cursor:pointer;line-height:1}
+.mobile-menu{display:none}.mobile-menu.open{display:none}
 .card{background:#fff;border:1px solid #e6e0ee;border-radius:18px;padding:24px;box-shadow:0 8px 28px #2810440a;margin-bottom:16px}
 h1{font-size:clamp(1.8rem,4vw,2.6rem);margin:0 0 10px}.muted{color:#6b6376}.row{display:flex;gap:10px;flex-wrap:wrap}.btn{border:0;border-radius:10px;padding:11px 16px;font-weight:750;cursor:pointer;background:#6d28d9;color:#fff}.btn.alt{background:#f1edf7;color:#2d2635}.btn:disabled{opacity:.5;cursor:not-allowed}
 input,select{width:100%;padding:11px;border:1px solid #dcd4e7;border-radius:10px;background:#fff;font:inherit}.field{margin:12px 0}.field label{display:block;font-size:.85rem;font-weight:700;margin-bottom:6px}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hidden{display:none}.status{margin-top:12px;padding:11px;border-radius:10px;background:#f5f2f8;white-space:pre-wrap}.files{max-height:300px;overflow:auto;border:1px solid #eee7f4;border-radius:10px}.file{padding:8px 11px;border-bottom:1px solid #f0ebf5;font-size:.88rem}.file:last-child{border:0}.good{color:#177245;font-weight:700}.bad{color:#a52a2a;font-weight:700}@media(max-width:650px){.grid{grid-template-columns:1fr}.wrap{padding-top:24px}header{align-items:flex-start;gap:12px}}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hidden{display:none}.status{margin-top:12px;padding:11px;border-radius:10px;background:#f5f2f8;white-space:pre-wrap}.files{max-height:300px;overflow:auto;border:1px solid #eee7f4;border-radius:10px}.file{padding:8px 11px;border-bottom:1px solid #f0ebf5;font-size:.88rem}.file:last-child{border:0}.good{color:#177245;font-weight:700}.bad{color:#a52a2a;font-weight:700}
+@media(max-width:650px){
+ .wrap{padding:18px 14px 50px}
+ header{align-items:center;gap:10px;margin-bottom:20px}
+ header #connect{display:none}
+ .mobile-menu-btn{display:block;margin-left:auto}
+ .mobile-menu{position:absolute;right:0;top:50px;width:210px;background:#fff;border:1px solid #e6e0ee;border-radius:14px;padding:8px;box-shadow:0 12px 30px #28104418;z-index:20}
+ .mobile-menu.open{display:block}
+ .mobile-menu .menu-connect{width:100%;text-align:left;background:#f5f2f8;color:#2d2635;border:0;border-radius:9px;padding:11px 12px;font:inherit;font-weight:750;cursor:pointer}
+ .mobile-menu .menu-connect.connected{color:#177245}
+ .mobile-menu .menu-disconnect{display:block;margin-top:5px;padding:11px 12px;color:#a52a2a;text-decoration:none;border-radius:9px;font-weight:700}
+ .mobile-menu .menu-disconnect:hover,.mobile-menu .menu-connect:hover{background:#f1edf7}
+ .grid{grid-template-columns:1fr}
+ .card{padding:18px;border-radius:16px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header><div class="brand">Disscova <span>GitHub Push</span></div><button id="connect" class="btn">Connect GitHub</button></header>
+<header>
+<div class="brand">Disscova <span>GitHub Push</span></div>
+<button id="connect" class="btn">Connect GitHub</button>
+<button id="mobileMenuBtn" class="mobile-menu-btn" aria-label="Open menu" aria-expanded="false">☰</button>
+<div id="mobileMenu" class="mobile-menu" aria-hidden="true">
+<button id="mobileConnect" class="menu-connect">Connect GitHub</button>
+<a class="menu-disconnect" href="/auth/logout">Disconnect</a>
+</div>
+</header>
 <section class="card">
 <h1>Push your project to GitHub.</h1>
 <p class="muted">Upload a project ZIP, review its files, choose a repository, then publish the project to GitHub. The browser handles ZIP extraction; the Worker handles GitHub authorization and commits.</p>
@@ -40,9 +64,12 @@ input,select{width:100%;padding:11px;border:1px solid #dcd4e7;border-radius:10px
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script>
 const $=s=>document.querySelector(s);let projectFiles=[];
-async function status(){const r=await fetch('/auth/status');const d=await r.json();if(d.connected){$('#connect').textContent='GitHub connected';$('#connect').disabled=true;$('#account').innerHTML='<span class="good">Connected as '+esc(d.user.login)+'</span>';loadRepos()}else{$('#account').textContent='GitHub is not connected yet.'}}
+async function status(){const r=await fetch('/auth/status');const d=await r.json();if(d.connected){$('#connect').textContent='GitHub connected';$('#connect').disabled=true;$('#account').innerHTML='<span class="good">Connected as '+esc(d.user.login)+'</span>';$('#mobileConnect').textContent='GitHub connected';$('#mobileConnect').classList.add('connected');$('#mobileConnect').disabled=true;loadRepos()}else{$('#account').textContent='GitHub is not connected yet.';$('#mobileConnect').textContent='Connect GitHub';$('#mobileConnect').classList.remove('connected');$('#mobileConnect').disabled=false}}
 async function loadRepos(){const r=await fetch('/api/repos');if(!r.ok)return;const repos=await r.json();$('#repo').innerHTML=repos.map(x=>'<option value="'+esc(x.full_name)+'">'+esc(x.full_name)+(x.private?' (private)':'')+'</option>').join('')}
 $('#connect').onclick=()=>location.href='/auth/github';
+$('#mobileConnect').onclick=()=>location.href='/auth/github';
+$('#mobileMenuBtn').onclick=()=>{const open=$('#mobileMenu').classList.toggle('open');$('#mobileMenuBtn').setAttribute('aria-expanded',String(open));$('#mobileMenu').setAttribute('aria-hidden',String(!open));$('#mobileMenuBtn').textContent=open?'×':'☰'};
+document.addEventListener('click',e=>{if(!e.target.closest('header')){$('#mobileMenu').classList.remove('open');$('#mobileMenuBtn').setAttribute('aria-expanded','false');$('#mobileMenu').setAttribute('aria-hidden','true');$('#mobileMenuBtn').textContent='☰'}});
 $('#zip').onchange=async e=>{const f=e.target.files[0];if(!f)return;const zip=await JSZip.loadAsync(f);projectFiles=[];for(const [name,obj] of Object.entries(zip.files)){if(obj.dir)continue;const clean=name.replace(/^\.\//,'');if(!clean||clean.startsWith('.git/'))continue;const bytes=await obj.async('uint8array');projectFiles.push({path:clean,contentBase64:bytesToB64(bytes)})}projectFiles.sort((a,b)=>a.path.localeCompare(b.path));$('#summary').classList.remove('hidden');$('#summary').textContent=projectFiles.length+' files ready';$('#filelist').classList.remove('hidden');$('#filelist').innerHTML=projectFiles.map(f=>'<div class="file">'+esc(f.path)+'</div>').join('');$('#push').disabled=!projectFiles.length}
 $('#push').onclick=async()=>{const full=$('#repo').value;const [owner,repo]=full.split('/');if(!owner||!repo)return;$('#push').disabled=true;$('#result').classList.remove('hidden');$('#result').textContent='Pushing files…';const r=await fetch('/api/push',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({owner,repo,branch:$('#branch').value.trim()||'main',message:$('#message').value.trim()||'chore: update project files',files:projectFiles})});const d=await r.json();if(r.ok){$('#result').innerHTML='<span class="good">Push complete.</span> '+d.pushed.length+' files updated.'}else{$('#result').innerHTML='<span class="bad">Push failed.</span>\n'+esc(d.error||'Unknown error')+'\n'+esc(d.detail||'')}$('#push').disabled=false}
 function bytesToB64(bytes){let s='';const chunk=0x8000;for(let i=0;i<bytes.length;i+=chunk)s+=String.fromCharCode(...bytes.subarray(i,i+chunk));return btoa(s)}
